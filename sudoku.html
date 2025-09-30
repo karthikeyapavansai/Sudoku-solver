@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+    <link rel="stylesheet" href="sudoku.css">
+</head>
+
+<body>
+    <div  class="container">
+        <h2 id ="title"style="align-self: center; color:#3a3934">Select the size of the sudoku from below</h2>
+        <div class="buttons">
+            <button onclick="gridGenerator(3)">3X3</button>
+            <button onclick="gridGenerator(4)">4X4</button>
+        </div>
+        <table>
+            <tbody>
+
+            </tbody>
+        </table>
+        <div id="actionButtons" style="display: none;">
+        <button onclick="solveSudoku()">solve sudoku</button>
+        <button onclick="clearSudoku()">clear sudoku</button>
+        </div>
+    </div>
+</body>
+<script>
+    let body = document.querySelector("tbody");
+    let N, boxsize;
+    function gridGenerator(size) {
+        boxsize = size;
+        N = boxsize * boxsize;
+        body.innerHTML = "";
+        for (let i = 0; i < N; i++) {
+            let row = document.createElement("tr");
+            for (let j = 0; j < N; j++) {
+                let col = document.createElement("td");
+                let input = document.createElement("input");
+                input.maxLength = 1;
+                input.type = "text";
+                input.dataset.user="";
+                if (j % boxsize === 0) col.classList.add("left-border");
+                if (j === N - 1) col.classList.add("right-border");
+                if (i % boxsize === 0) col.classList.add("top-border");
+                if (i === N - 1) col.classList.add("bottom-border");
+                col.style.width = col.style.height = (boxsize === 3 ? "40px" : "25px");
+                col.appendChild(input);
+                row.appendChild(col);
+            }
+            body.appendChild(row);
+        }
+        let inputs = Array.from(document.querySelectorAll("input"));
+                inputs.forEach((input, i) => {
+                    input.addEventListener("input", () => {
+                        let v = input.value.toUpperCase();
+                        // if(v===""){
+                        //     input.dataset.user="false";
+                        //     return;
+                        // }
+                        if (boxsize === 3) {
+                            if (!/^[1-9]$/.test(v)) {
+                                input.value = "";
+                                return;
+                            }else{
+                                input.dataset.user="true";
+                            }
+                        } else {
+                            if (!/^[1-9A-G]$/.test(v)) {
+                                input.value = "";
+                                return;
+                            }else{
+                                input.dataset.user="true";
+                            }
+                        }
+                        input.value = v;
+                        if (i + 1 < inputs.length) {
+                            inputs[i + 1].focus();
+                        }
+                    });
+                    input.addEventListener("keydown", (e) => {
+                        if(e.key===" "){
+                            e.preventDefault();
+                            if(i+1<inputs.length){
+                                inputs[i+1].focus();
+                            }
+                        }
+                        if (e.key === "Backspace") {
+                            if (input.value != "") {
+                                input.value = "";
+                                input.dataset.user="false";
+                                e.preventDefault();
+                            } else if (i > 0) {
+                                inputs[i - 1].focus();
+                                // inputs[i - 1].value = "";
+                                // input.dataset.user="false";
+                                e.preventDefault();
+                            }
+                        }
+                        if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) {
+                            e.preventDefault();
+                            let r = Math.floor(i / N), c = i % N;
+                            if (e.key === "ArrowLeft" && (c > 0||r>0)) inputs[i - 1].focus();
+                            if (e.key === "ArrowRight" && (c < N-1||r<N-1)) inputs[i + 1].focus();
+                            if (e.key === "ArrowUp" && r > 0) inputs[i - N].focus();
+                            if (e.key === "ArrowDown" && r < N-1) inputs[i + N].focus();
+                        }
+                    });
+                });
+        document.getElementById("actionButtons").style.display="flex";
+        document.getElementById("title").style.display="none";
+    }
+</script>
+<script>
+    function solveSudoku() {
+        let grid = readinputs();
+        if (!isValid(grid)) {
+            alert("Invalid input: Duplicates found");
+            return;
+        }
+        if (sudokuSolver(grid)) {
+            writeinputs(grid);
+            body.querySelectorAll("input").forEach(inp=>inp.classList.add("locked"));
+        } else {
+            alert("No solution found");
+        }
+    }
+    function clearSudoku(){
+        body.querySelectorAll("input").forEach(inp=>{inp.value="";inp.classList.remove("locked");inp.dataset.user="false";inp.style.color="black"});
+    }
+    function isValid(grid) {
+        let row=Array.from({length:N},()=>new Set());
+        let col=Array.from({length:N},()=>new Set());
+        let box=Array.from({length:N},()=>new Set());
+        for (let i = 0; i < N; i++) {
+            for (let j = 0; j < N; j++) {
+                let num = grid[i][j];
+                if (num == 0) continue;
+                let bindex=Math.floor(i/boxsize)*boxsize+Math.floor(j/boxsize);
+                if(row[i].has(num)||col[j].has(num)||box[bindex].has(num)){
+                    return false;
+                }
+                row[i].add(num);
+                col[j].add(num);
+                box[bindex].add(num);
+            }
+        }
+        return true;
+    }
+    function readinputs() {
+        let values = "0123456789ABCDEFG";
+        let grid = [];
+        let rows = body.querySelectorAll("tr");
+        rows.forEach(row => {
+            let rowArr = []
+            row.querySelectorAll("input").forEach(inp => {
+                let val = inp.value.toUpperCase();
+                let index = values.indexOf(val);
+                rowArr.push(index === -1 ? 0 : index);
+            });
+            grid.push(rowArr);
+        });
+        return grid;
+    }
+    function writeinputs(grid) {
+        let values = "0123456789ABCDEFG";
+        let rows = body.querySelectorAll("tr");
+        rows.forEach((row, r) => {
+            row.querySelectorAll("input").forEach((inp, c) => {
+                // inp.value=(N>9?grid[r][c].toString(17).toUpperCase():grid[r][c]);
+                inp.value=values[grid[r][c]];
+                if(inp.dataset.user==="true"){
+                    inp.style.color="black";
+                }else{
+                    inp.style.color="blue";
+                }
+                // inp.disabled=true;
+            });
+        });
+    }
+    function sudokuSolver(grid) {
+        let rows=Array.from({length:N},()=>new Set());
+        let cols=Array.from({length:N},()=>new Set());
+        let boxes=Array.from({length:N},()=>new Set());
+        for (let i = 0; i < N; i++) {
+            for (let j = 0; j < N; j++) {
+                const num=grid[i][j];
+                if(num!==0){
+                    rows[i].add(num);
+                    cols[j].add(num);
+                    let bindex=Math.floor(i/boxsize)*boxsize+Math.floor(j/boxsize);
+                    boxes[bindex].add(num);
+                }
+            }
+        }
+        function helper(row,col){
+            if(row===N) return true;
+            let nextrow=col==N-1?row+1:row;
+            let nextcol=col==N-1? 0:col+1;
+            if(grid[row][col]!==0){
+                return helper(nextrow,nextcol);
+            }
+            let bindex=Math.floor(row/boxsize)*boxsize+Math.floor(col/boxsize);
+            for(let num=1;num<=N;num++){
+                if(!rows[row].has(num) && !cols[col].has(num) && !boxes[bindex].has(num)){
+                    grid[row][col]=num;
+                    rows[row].add(num);
+                    cols[col].add(num);
+                    boxes[bindex].add(num);
+                    if(helper(nextrow,nextcol)) return true;
+                    grid[row][col]=0;
+                    rows[row].delete(num);
+                    cols[col].delete(num);
+                    boxes[bindex].delete(num);
+                }
+            }
+            return false;
+        }
+        return helper(0,0);
+    }
+    function isSafe(grid, num, row, col) {
+        for (let i = 0; i < N; i++) {
+            if (grid[row][i] === num) return false;
+            if (grid[i][col] === num) return false;
+        }
+        let nrow = row - (row % boxsize);
+        let ncol = col - (col % boxsize);
+        for (let i = 0; i < boxsize; i++) {
+            for (let j = 0; j < boxsize; j++) {
+                if (grid[nrow + i][ncol + j] === num) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+</script>
+
+</html>
